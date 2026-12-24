@@ -17,6 +17,8 @@ from qtoggleserver.utils import expressions as expressions_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import template as template_utils
 
+from . import params
+
 
 DEFAULT_TIMEOUT = 10  # seconds
 
@@ -57,8 +59,13 @@ class Response:
 
 
 class GenericHTTPClient(polled.PolledPeripheral):
+    DISPLAY_NAME = "Generic HTTP Client"
+    DESCRIPTION = "Reads and writes ports through HTTP requests."
+
     # We refresh only the written port's read request ourselves, instead of polling all of them
     POLL_AFTER_WRITE = False
+
+    PARAMS = params.PARAMS
 
     logger = logging.getLogger(__name__)
 
@@ -345,10 +352,10 @@ class GenericHTTPClient(polled.PolledPeripheral):
             d["params"] = await self.replace_placeholders_rec(details["params"], context)
 
         if headers:
-            d["headers"] = await self.replace_placeholders_rec(headers, context)
+            d["headers"] = await self.replace_placeholders_text(headers, context)
 
         if "cookies" in details:
-            d["cookies"] = await self.replace_placeholders_rec(details["cookies"], context)
+            d["cookies"] = await self.replace_placeholders_text(details["cookies"], context)
 
         if request_body is not None:
             d["data"] = request_body
@@ -362,6 +369,17 @@ class GenericHTTPClient(polled.PolledPeripheral):
         context = {"port": port, "value": port.get_last_read_value(), "attrs": await port.get_attrs()}
 
         return context
+
+    async def replace_placeholders_text(self, details: dict[str, Any], context: dict[str, Any]) -> dict[str, str]:
+        """Replace the placeholders of a flat dictionary whose values must stay text, such as `1.10`."""
+        result = {}
+        for k, v in details.items():
+            value = await self.replace_placeholders_rec(v, context)
+            if not isinstance(value, str):
+                value = await template_utils.render(str(v), context)
+            result[str(await self.replace_placeholders_rec(k, context))] = value
+
+        return result
 
     async def replace_placeholders_rec(self, obj: Any, context: dict[str, Any]) -> Any:
         if isinstance(obj, dict):

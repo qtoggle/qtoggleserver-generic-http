@@ -1,7 +1,7 @@
 ## About
 
 This is an addon for [qToggleServer](https://github.com/qtoggle/qtoggleserver).
-It needs qToggleServer 0.37 or newer.
+It needs qToggleServer 0.40 or newer.
 
 It provides ports that are backed by configurable HTTP requests.
 
@@ -78,7 +78,7 @@ peripherals = [
                     json_path = "/path/to/field"  # RFC6901 JSON pointer to port value, inside response body
                     body_regex = "myvalue=(\d+)"  # regular expression inside body for port value lookup
                     true_value = 1                # value or list of values that are true (for boolean ports)
-                    false_value = 1               # value or list of values that are false (for boolean ports)
+                    false_value = 0               # used without `true_value`: value or list of values that are false
                 }
                 write = {
                     ...  # overrides to common write details above
@@ -135,9 +135,10 @@ request each, even when the URL is the same.
 
 A port that only needs another `json_path` or `body_regex` adds no request at all. One that also sets its own `query`
 does. Set an inherited value to `null` to drop it, for example `request_body = null` for a port that reads with `GET`.
-This works in write sections too. Dropping `method` brings back the default: `GET` for reads, `POST` for writes. In the
-same way, dropping `url` in the peripheral's write section brings back its `read.url`. Only without a peripheral read
-section does every writable port have to bring a write URL of its own.
+This works in the write sections of ports too. Dropping `method` brings back the default: `GET` for reads, `POST` for
+writes. The peripheral's own sections have nothing to drop, so just leave out what they don't need. Without a `url`, its
+write section uses its `read.url`. Only without a peripheral read section does every writable port have to bring a write
+URL of its own.
 
 `write.url` is still inherited from the peripheral's `read.url`, never from the port's own. So give a write section its
 own `url` whenever the port reads from an URL of its own.
@@ -212,9 +213,9 @@ Placeholders are Jinja2 expressions, so you can use Jinja2
 [filters](https://jinja.palletsprojects.com/en/3.1.x/templates/#builtin-filters) inside them. Python builtins such as
 `int()` or `str()` are not available.
 
-A field that holds nothing but a placeholder keeps the type of its value. So `"{{new_value}}"` is sent as a number,
-not as a string, even though the template is written in quotes. A field that mixes text and placeholders, such as
-`"level {{new_value}}"`, is sent as a string.
+Headers and cookies are always sent as text. In the other fields, a field that holds nothing but a placeholder keeps the
+type of its value. So `"{{new_value}}"` is sent as a number, not as a string, even though the template is written in
+quotes. A field that mixes text and placeholders, such as `"level {{new_value}}"`, is sent as a string.
 
 Number port values are often floats, even when they have no decimals. So `"{{new_value}}"` may send `3.0` instead of
 `3`. To send an integer, use the `int` filter:
@@ -255,7 +256,8 @@ used internally by the HTTP client)
 Now given a raw value, the actual port value is determined as follows:
  * if the raw value is _undefined_, the port value becomes _undefined_
  * for a `boolean` port, the value is `true` if the raw value is equal to `true_value` (or one of its items if
-`true_value` is a list) and `false` otherwise
+`true_value` is a list) and `false` otherwise; if only `false_value` is given, the value is `false` if the raw value is
+equal to `false_value` (or one of its items) and `true` otherwise; with none of them, `true_value` is `true`
  * for a `number` port, the raw value is transformed to a number, unless it already is a number, as follows:
      * `true` is `1` and `false` is `0`
      * strings are converted to numbers, after being stripped of leading and trailing whitespace
