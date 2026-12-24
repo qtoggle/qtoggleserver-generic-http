@@ -17,6 +17,8 @@ from qtoggleserver.utils import expressions as expressions_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import template as template_utils
 
+from . import params
+
 
 DEFAULT_TIMEOUT = 10  # seconds
 
@@ -62,6 +64,8 @@ class GenericHTTPClient(polled.PolledPeripheral):
 
     # We refresh only the written port's read request ourselves, instead of polling all of them
     POLL_AFTER_WRITE = False
+
+    PARAMS = params.PARAMS
 
     logger = logging.getLogger(__name__)
 

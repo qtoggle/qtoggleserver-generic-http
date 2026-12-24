@@ -1,7 +1,7 @@
 ## About
 
 This is an addon for [qToggleServer](https://github.com/qtoggle/qtoggleserver).
-It needs qToggleServer 0.37 or newer.
+It needs qToggleServer 0.40 or newer.
 
 It provides ports that are backed by configurable HTTP requests.
 
@@ -135,9 +135,10 @@ request each, even when the URL is the same.
 
 A port that only needs another `json_path` or `body_regex` adds no request at all. One that also sets its own `query`
 does. Set an inherited value to `null` to drop it, for example `request_body = null` for a port that reads with `GET`.
-This works in write sections too. Dropping `method` brings back the default: `GET` for reads, `POST` for writes. In the
-same way, dropping `url` in the peripheral's write section brings back its `read.url`. Only without a peripheral read
-section does every writable port have to bring a write URL of its own.
+This works in the write sections of ports too. Dropping `method` brings back the default: `GET` for reads, `POST` for
+writes. The peripheral's own sections have nothing to drop, so just leave out what they don't need. Without a `url`, its
+write section uses its `read.url`. Only without a peripheral read section does every writable port have to bring a write
+URL of its own.
 
 `write.url` is still inherited from the peripheral's `read.url`, never from the port's own. So give a write section its
 own `url` whenever the port reads from an URL of its own.
