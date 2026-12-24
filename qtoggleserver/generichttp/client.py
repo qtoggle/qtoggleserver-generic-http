@@ -57,6 +57,9 @@ class Response:
 
 
 class GenericHTTPClient(polled.PolledPeripheral):
+    DISPLAY_NAME = "Generic HTTP Client"
+    DESCRIPTION = "Reads and writes ports through HTTP requests."
+
     # We refresh only the written port's read request ourselves, instead of polling all of them
     POLL_AFTER_WRITE = False
 
