@@ -8,98 +8,57 @@ It provides ports that are backed by configurable HTTP requests.
 
 ## Install
 
-Install using pip:
-
-    pip install qtoggleserver-generic-http
+Install the `qtoggleserver-generic-http` package as shown in
+[Add-ons](https://github.com/qtoggle/qtoggleserver/wiki/Add-ons#installation), then restart qToggleServer.
 
 
 ## Usage
 
-##### `qtoggleserver.conf:`
-``` ini
-...
-peripherals = [
-    ...
-    {
-        driver = "qtoggleserver.generichttp.GenericHTTPClient"
-        name = "myperipheral"  # a name of your choice
-        read = {                                        # may be omitted, see below
-            url = "https://api.example.com/myresource"
-            method = GET  # default
-            query = {
-                name1 = "value1"
-                ...
+In qToggleServer, open _Peripherals_, choose _Add Peripheral_ and pick _Generic HTTP Client_ as the driver. The form
+describes each field. See [Peripheral Drivers](https://github.com/qtoggle/qtoggleserver/wiki/Peripheral-Drivers) for
+more.
+
+A peripheral has a read request, which is made at each poll, and a write request, which is made when a port is
+written. Each port tells how to find its value in the response, and may change the details of both requests.
+
+The rest of this page uses the names of the _JSON_ view of the form, such as `json_path` for _JSON Path_.
+
+### Example
+
+Paste this into the _JSON_ view:
+
+``` json
+{
+    "name": "my_device",
+    "driver": "qtoggleserver.generichttp.GenericHTTPClient",
+    "params": {
+        "read": {
+            "url": "http://192.168.0.3/status",
+            "headers": {"Accept": "application/json"}
+        },
+        "write": {
+            "url": "http://192.168.0.3/control",
+            "method": "POST"
+        },
+        "auth": {"type": "basic", "username": "your_username", "password": "your_password"},
+        "timeout": 10,
+        "ports": {
+            "power": {
+                "type": "boolean",
+                "read": {"json_path": "/state/power", "true_value": ["on", 1]},
+                "write": {"request_body": {"power": "{{new_value|int}}"}}
+            },
+            "level": {
+                "type": "number",
+                "min": 0,
+                "max": 100,
+                "integer": true,
+                "read": {"json_path": "/state/level"},
+                "write": {"request_body": {"level": "{{new_value|int}}"}}
             }
-            headers = {
-                name2 = "value2"
-                ...
-            }
-            cookies = {
-                name3 = "value3"
-                ...
-            }
-            request_body = {  # JSON or custom body string content
-                "name4": "value4"
-            }
-        }
-        write = {
-            url = "https://api.example.com/myresource"  # inherited from read, if unspecified
-            method = POST  # default
-            query = {
-                name1 = "value1"
-                ...
-            }
-            headers = {
-                name2 = "value2"
-                ...
-            }
-            cookies = {
-                name3 = "value3"
-                ...
-            }
-            request_body = {  # JSON or custom body string content
-                "name4": "value4"
-            }
-        }
-        auth = {
-            type = basic  # none (default) or basic
-            username = "your_username"
-            password = "your_password"
-        }
-        ignore_response_code = true  # see below, defaults to false
-        ignore_invalid_cert = true   # whether to ignore TLS cerfificate issues or not, defaults to false
-        timeout = 10                 # default request timeout is 10 seconds
-        ports = {
-            "port_id1" = {
-                type = boolean                # boolean or number
-                writable = true               # defaults to true if a port write section is given, false otherwise
-                read = {                      # may be omitted, see below
-                    url = "https://api.example.com/other"  # own read request for this port, see below
-                    json_path = "/path/to/field"  # RFC6901 JSON pointer to port value, inside response body
-                    body_regex = "myvalue=(\d+)"  # regular expression inside body for port value lookup
-                    true_value = 1                # value or list of values that are true (for boolean ports)
-                    false_value = 0               # used without `true_value`: value or list of values that are false
-                }
-                write = {
-                    ...  # overrides to common write details above
-                }
-            }
-            "port_id2" = {
-                type = number                 # the limits below only make sense for number ports
-                min = 0                       # optional lower limit
-                max = 100                     # optional upper limit
-                integer = true                # whether values are integers, defaults to false
-                step = 5                      # optional value step
-                read = {
-                    json_path = "/path/to/another/field"
-                }
-            }
-            ...
         }
     }
-    ...
-]
-...
+}
 ```
 
 ### Reading without a read section
@@ -134,7 +93,7 @@ one request is made per poll no matter how many ports read from it. Ports that d
 request each, even when the URL is the same.
 
 A port that only needs another `json_path` or `body_regex` adds no request at all. One that also sets its own `query`
-does. Set an inherited value to `null` to drop it, for example `request_body = null` for a port that reads with `GET`.
+does. Set an inherited value to `null` to drop it, for example `"request_body": null` for a port that reads with `GET`.
 This works in the write sections of ports too. Dropping `method` brings back the default: `GET` for reads, `POST` for
 writes. The peripheral's own sections have nothing to drop, so just leave out what they don't need. Without a `url`, its
 write section uses its `read.url`. Only without a peripheral read section does every writable port have to bring a write
@@ -157,18 +116,21 @@ on the next poll. If that request fails, the port keeps its value until the next
 A read request may use the placeholders that belong to a port: `port`, `value` and `attrs`. It is then made once for
 every port reading from it, with that port's own values. So a single peripheral read section can serve many ports:
 
-``` ini
-read = {
-    url = "https://api.example.com/{{port.get_initial_id()}}"
-}
-ports = {
-    "phases" = { type = number, read = { json_path = "/value" } }  # reads /phases
-    "current" = { type = number, read = { json_path = "/value" } }  # reads /current
+``` json
+{
+    "read": {"url": "https://api.example.com/{{port.get_initial_id()}}"},
+    "ports": {
+        "phases": {"type": "number", "read": {"json_path": "/value"}},
+        "current": {"type": "number", "read": {"json_path": "/value"}}
+    }
 }
 ```
 
-`port.get_initial_id()` gives the port id as written in the config. `port.get_id()` puts the peripheral name in front of
-it. Mind the spelling: a port has no `id`, and `{{port.id}}` gives an empty string rather than an error.
+Here, `phases` reads `https://api.example.com/phases` and `current` reads `https://api.example.com/current`.
+
+`port.get_initial_id()` gives the port id as written in the `ports` of the peripheral. `port.get_id()` puts the
+peripheral name in front of it. Mind the spelling: a port has no `id`, and `{{port.id}}` gives an empty string rather
+than an error.
 
 A peripheral read section that uses those placeholders can't be made without a port, so it isn't polled on its own.
 
@@ -203,9 +165,9 @@ The following context variables are recognized when replacing placeholders:
 Complex data structures containing lists or dictionaries will be parsed recursively and placeholders will be replaced
 in each element or key.
 
-For example, following request body will send the new value in a dictionary field called `"value"`:
+For example, the following request body will send the new value in a dictionary field called `"value"`:
 
-    request_body = {
+    "request_body": {
         "value": "{{new_value}}"
     }
 
@@ -220,18 +182,18 @@ quotes. A field that mixes text and placeholders, such as `"level {{new_value}}"
 Number port values are often floats, even when they have no decimals. So `"{{new_value}}"` may send `3.0` instead of
 `3`. To send an integer, use the `int` filter:
 
-    request_body = {
-        "color": "{{new_value|int}}"  # sends 3
-    }
+    "request_body": {"color": "{{new_value|int}}"}
+
+This sends `{"color": 3}`.
 
 `int` drops the decimals, so `2.7` becomes `2`. Use `"{{new_value|round|int}}"` to round to the nearest integer
 instead.
 
 To send a value as a quoted string, convert it with `string` and then with `tojson`:
 
-    request_body = {
-        "color": "{{new_value|int|string|tojson}}"  # sends "3"
-    }
+    "request_body": {"color": "{{new_value|int|string|tojson}}"}
+
+This sends `{"color": "3"}`.
 
 `string` alone is not enough. A field that holds nothing but a placeholder gets turned back into a number when its
 text looks like one.
