@@ -57,7 +57,7 @@ def _make_port_request_attrdefs() -> dict[str, dict[str, Any]]:
     return {n: d if n == "url" else d | {"nullable": True} for n, d in _REQUEST_ATTRDEFS.items()}
 
 
-def _make_raw_value_attrdef(display_name: str, description: str, default: bool) -> dict[str, Any]:
+def _make_raw_value_attrdef(display_name: str, description: str) -> dict[str, Any]:
     variants = [{"type": "boolean"}, {"type": "number"}, {"type": "string"}]
 
     return {
@@ -65,7 +65,6 @@ def _make_raw_value_attrdef(display_name: str, description: str, default: bool) 
         "display_name": display_name,
         "description": description,
         "variants": [*variants, {"type": "list", "items": {"type": "union", "variants": variants}}],
-        "default": default,
     }
 
 
@@ -115,12 +114,12 @@ _PORT_ATTRDEFS = {
                 ),
             },
             "true_value": _make_raw_value_attrdef(
-                "True Value", "The value, or the list of values, that mean true. Only for boolean ports.", True
+                "True Value",
+                "The value, or the list of values, that mean true. The others mean false. Only for boolean ports.",
             ),
             "false_value": _make_raw_value_attrdef(
                 "False Value",
-                "The value, or the list of values, that mean false. Only used if the true value is an empty list.",
-                False,
+                "The value, or the list of values, that mean false. The others mean true. Needs an empty true value.",
             ),
             **_make_port_request_attrdefs(),
         },

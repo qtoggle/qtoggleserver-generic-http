@@ -41,7 +41,8 @@ class GenericHTTPPort(polled.PolledPort):
 
         json_path = read.get("json_path")
         body_regex = read.get("body_regex")
-        true_value = read.get("true_value", True)
+        # A false value alone means that any other value is true
+        true_value = read.get("true_value", [] if "false_value" in read else True)
         false_value = read.get("false_value", False)
 
         self._json_path: str | None = json_path
