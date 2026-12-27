@@ -138,6 +138,34 @@ All read requests share the same poll interval, so use separate peripherals if y
 
 A port read section without a `url` still needs the peripheral to have one.
 
+### Several devices of the same kind
+
+Devices of the same kind often differ only in their address. Put what differs in `variables`, and use it in placeholders
+as `vars.<name>`:
+
+``` json
+{
+    "variables": {"host": "192.168.0.3"},
+    "read": {"url": "http://{{vars.host}}/status"},
+    "write": {"url": "http://{{vars.host}}/control"}
+}
+```
+
+With qToggleServer 0.43 or newer, you can then create a
+[profile](https://github.com/qtoggle/qtoggleserver/wiki/Profiles) with everything except the `variables`, and pick it for
+each device. Each peripheral only needs its own `variables`.
+
+A profile can't know the ids of the ports, as they start with the name of the peripheral. Use `peripheral_name` to get
+the value of another port of the same peripheral:
+
+    "request_body": {
+        "current": "{{new_value|int}}",
+        "phases": "{{port_values[peripheral_name ~ '.phases']|int}}"
+    }
+
+A request that uses a missing variable fails. To make a variable optional, give it a default:
+`{{vars.port|default(80)}}`. Write `vars['my-name']` for names that aren't made only of letters, digits and underscores.
+
 ### Placeholders
 
 Placeholders are based on the [Jinja2](https://jinja.palletsprojects.com/) template rendering engine.
@@ -145,6 +173,7 @@ Placeholders are based on the [Jinja2](https://jinja.palletsprojects.com/) templ
 Any of the following fields may be given as templates containing _placeholders_:
  * `url`
  * `query`
+ * `params`
  * `headers`
  * `cookies`
  * `request_body`
@@ -161,6 +190,8 @@ The following context variables are recognized when replacing placeholders:
  * `port_read_values` - a dictionary indexed by port id, containing the last read value of each port
  * `port_written_values` - a dictionary indexed by port id, containing the last written value of each port
  * `metadata` - a dictionary with all the metadata catalog entries
+ * `vars` - the `variables` of the peripheral
+ * `peripheral_name` - the name of the peripheral, if it has one
  
 Complex data structures containing lists or dictionaries will be parsed recursively and placeholders will be replaced
 in each element or key.

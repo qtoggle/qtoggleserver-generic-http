@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import aiohttp
+import jinja2
 
 from jinja2 import meta as jinja2_meta
 from qtoggleserver.conf import metadata
@@ -35,6 +36,17 @@ PORT_ID_FIELD = "_port_id"
 def drop_nulls(details: dict[str, Any]) -> dict[str, Any]:
     """Leave out the null values, as a null means dropping an inherited value."""
     return {k: v for k, v in details.items() if v is not None}
+
+
+class Variables:
+    """The variables, as templates see them. Not a dict, whose methods would hide variables such as `items`."""
+
+    def __init__(self, values: dict[str, Any]) -> None:
+        self._values: dict[str, Any] = values
+
+    def __getitem__(self, name: str) -> Any:
+        # Using a missing variable is an error, as an empty text would lead to a wrong request
+        return self._values.get(name, jinja2.StrictUndefined(f'variable "{name}" is not set'))
 
 
 def iter_strings(obj: Any) -> Iterator[str]:
@@ -72,6 +84,7 @@ class GenericHTTPClient(polled.PolledPeripheral):
     def __init__(
         self,
         *,
+        variables: dict[str, Any] | None = None,
         read: dict[str, Any] | None = None,
         write: dict[str, Any] | None = None,
         auth: dict[str, Any] | None = None,
@@ -103,6 +116,7 @@ class GenericHTTPClient(polled.PolledPeripheral):
         if without_url:
             raise ValueError(f"Ports {', '.join(without_url)} need a write URL")
 
+        self.variables: Variables = Variables(variables or {})
         self.auth: dict[str, str] = auth or {}
         self.auth.setdefault("type", "none")
         self.ignore_response_code: bool = ignore_response_code
@@ -151,11 +165,12 @@ class GenericHTTPClient(polled.PolledPeripheral):
 
         return port_args
 
-    @staticmethod
-    async def get_common_context() -> dict[str, Any]:
+    async def get_common_context(self) -> dict[str, Any]:
         eval_context = await expressions_utils.build_context(int(time.time() * 1000))
 
         return {
+            "vars": self.variables,
+            "peripheral_name": self.get_name(),
             "metadata": metadata.get_all(),
             "device_attrs": eval_context.device_attrs,
             "port_values": eval_context.port_values,
@@ -277,9 +292,8 @@ class GenericHTTPClient(polled.PolledPeripheral):
 
             context = context | await self.get_placeholders_context(port)
 
-        self.debug("read request %s %s", details["method"], details["url"])
-
         request_params = await self.prepare_request(details, context)
+        self.debug("read request %s %s", request_params["method"], request_params["url"])
         async with session.request(**request_params) as response:
             data = await response.read()
             body = data.decode()
@@ -390,6 +404,9 @@ class GenericHTTPClient(polled.PolledPeripheral):
         elif isinstance(obj, list):
             return [await self.replace_placeholders_rec(e, context) for e in obj]
         elif isinstance(obj, str):
-            return await template_utils.render_native(obj, context)
+            value = await template_utils.render_native(obj, context)
+            if isinstance(value, jinja2.StrictUndefined):
+                str(value)  # raises the error that names the missing variable
+            return value
         else:
             return obj
