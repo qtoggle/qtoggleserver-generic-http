@@ -136,6 +136,11 @@ _PORT_ATTRDEFS = {
 
 
 PARAMS = {
+    "variables": _make_map_attrdef(
+        "Variables",
+        "Values that placeholders can use, such as {{vars.host}}. Useful when a profile gives the ports or requests.",
+    )
+    | {"group": "Requests", "order": 5},
     "read": {
         "type": "object",
         "display_name": "Read Request",
